@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>환율 계산기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    }
+
+    body {
+        min-height: 100vh;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .container {
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        padding: 40px;
+        width: 100%;
+        max-width: 480px;
+    }
+
+    h1 {
+        text-align: center;
+        color: #333;
+        margin-bottom: 10px;
+        font-size: 28px;
+    }
+
+    .subtitle {
+        text-align: center;
+        color: #888;
+        margin-bottom: 30px;
+        font-size: 14px;
+    }
+
+    .converter-box {
+        background: #f8f9fb;
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 20px;
+    }
+
+    .input-group {
+        margin-bottom: 20px;
+    }
+
+    .input-group:last-child {
+        margin-bottom: 0;
+    }
+
+    label {
+        display: block;
+        color: #555;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .input-row {
+        display: flex;
+        gap: 10px;
+    }
+
+    input[type="number"] {
+        flex: 1;
+        padding: 14px 16px;
+        border: 2px solid #e0e0e0;
+        border-radius: 10px;
+        font-size: 18px;
+        font-weight: 600;
+        color: #333;
+        transition: border-color 0.3s;
+        outline: none;
+        width: 0;
+    }
+
+    input[type="number"]:focus {
+        border-color: #667eea;
+    }
+
+    select {
+        padding: 14px 12px;
+        border: 2px solid #e0e0e0;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #333;
+        background: white;
+        cursor: pointer;
+        outline: none;
+        min-width: 130px;
+        transition: border-color 0.3s;
+    }
+
+    select:focus {
+        border-color: #667eea;
+    }
+
+    .swap-btn-container {
+        display: flex;
+        justify-content: center;
+        margin: 15px 0;
+    }
+
+    .swap-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        font-size: 20px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.3s;
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .swap-btn:hover {
+        transform: rotate(180deg) scale(1.1);
+    }
+
+    .swap-btn:active {
+        transform: rotate(180deg) scale(0.95);
+    }
+
+    .result-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        margin-top: 20px;
+        color: white;
+    }
+
+    .result-value {
+        font-size: 32px;
+        font-weight: 700;
+        margin-bottom: 5px;
+        word-break: break-all;
+    }
+
+    .result-rate {
+        font-size: 13px;
+        opacity: 0.9;
+    }
+
+    .status {
+        text-align: center;
+        margin-top: 15px;
+        font-size: 12px;
+        color: #999;
+        min-height: 18px;
+    }
+
+    .status.error {
+        color: #e74c3c;
+    }
+
+    .status.loading {
+        color: #667eea;
+    }
+
+    .btn-row {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+    }
+
+    .action-btn {
+        flex: 1;
+        background: none;
+        border: 1px solid #ddd;
+        color: #666;
+        padding: 10px 16px;
+        border-radius: 20px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.3s;
+        font-weight: 600;
+    }
+
+    .action-btn:hover {
+        background: #f0f0f0;
+        border-color: #667eea;
+        color: #667eea;
+    }
+
+    .action-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .pdf-btn {
+        background: #333;
+        color: white;
+        border: none;
+    }
+
+    .pdf-btn:hover {
+        background: #555;
+        color: white;
+    }
+
+    @media (max-width: 480px) {
+        .container {
+            padding: 25px 20px;
+        }
+
+        select {
+            min-width: 100px;
+            font-size: 14px;
+        }
+
+        .result-value {
+            font-size: 26px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>💱 환율 계산기</h1>
+    <p class="subtitle">실시간 환율로 빠르게 계산하세요</p>
+
+    <div class="converter-box">
+        <div class="input-group">
+            <label>보내는 통화</label>
+            <div class="input-row">
+                <input type="number" id="amountFrom" value="1000" min="0" step="any">
+                <select id="currencyFrom"></select>
+            </div>
+        </div>
+
+        <div class="swap-btn-container">
+            <button class="swap-btn" id="swapBtn" title="통화 교체">⇅</button>
+        </div>
+
+        <div class="input-group">
+            <label>받는 통화</label>
+            <div class="input-row">
+                <input type="number" id="amountTo" value="0" min="0" step="any" readonly>
+                <select id="currencyTo"></select>
+            </div>
+        </div>
+
+        <div class="result-box">
+            <div class="result-value" id="resultValue">0</div>
+            <div class="result-rate" id="resultRate">환율 정보를 불러오는 중...</div>
+        </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="btn-row">
+        <button class="action-btn" id="refreshBtn">🔄 환율 새로고침</button>
+        <button class="action-btn pdf-btn" id="pdfBtn">📄 PDF로 저장</button>
+    </div>
+</div>
+
+<script>
+    const currencies = {
+        KRW: { name: "대한민국 원", flag: "🇰🇷" },
+        USD: { name: "미국 달러", flag: "🇺🇸" },
+        EUR: { name: "유로", flag: "🇪🇺" },
+        JPY: { name: "일본 엔", flag: "🇯🇵" },
+        CNY: { name: "중국 위안", flag: "🇨🇳" },
+        GBP: { name: "영국 파운드", flag: "🇬🇧" },
+        AUD: { name: "호주 달러", flag: "🇦🇺" },
+        CAD: { name: "캐나다 달러", flag: "🇨🇦" },
+        CHF: { name: "스위스 프랑", flag: "🇨🇭" },
+        HKD: { name: "홍콩 달러", flag: "🇭🇰" },
+        SGD: { name: "싱가포르 달러", flag: "🇸🇬" },
+        THB: { name: "태국 바트", flag: "🇹🇭" },
+        VND: { name: "베트남 동", flag: "🇻🇳" },
+        INR: { name: "인도 루피", flag: "🇮🇳" },
+        RUB: { name: "러시아 루블", flag: "🇷🇺" }
+    };
+
+    // 소수점 없이 정수로 표시할 통화 (원, 엔, 동 등)
+    const noDecimalCurrencies = ["KRW", "JPY", "VND"];
+    const MAX_DECIMALS = 3;
+
+    let exchangeRates = {};
+    let baseCurrency = "KRW";
+    let lastUpdated = null;
+    let lastCalculation = null; // PDF 저장용 최근 계산 결과 저장
+
+    const amountFromEl = document.getElementById('amountFrom');
+    const amountToEl = document.getElementById('amountTo');
+    const currencyFromEl = document.getElementById('currencyFrom');
+    const currencyToEl = document.getElementById('currencyTo');
+    const swapBtn = document.getElementById('swapBtn');
+    const resultValueEl = document.getElementById('resultValue');
+    const resultRateEl = document.getElementById('resultRate');
+    const statusEl = document.getElementById('status');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const pdfBtn = document.getElementById('pdfBtn');
+
+    function populateSelects() {
+        for (const code in currencies) {
+            const { name, flag } = currencies[code];
+            const optionFrom = document.createElement('option');
+            optionFrom.value = code;
+            optionFrom.textContent = `${flag} ${code} - ${name}`;
+            currencyFromEl.appendChild(optionFrom);
+
+            const optionTo = document.createElement('option');
+            optionTo.value = code;
+            optionTo.textContent = `${flag} ${code} - ${name}`;
+            currencyToEl.appendChild(optionTo);
+        }
+        currencyFromEl.value = "KRW";
+        currencyToEl.value = "USD";
+    }
+
+    async function fetchExchangeRates() {
+        setStatus('환율 정보를 불러오는 중...', 'loading');
+        refreshBtn.disabled = true;
+
+        try {
+            const response = await fetch(`https://api.exchangerate-api.com/v4/latest/${baseCurrency}`);
+            if (!response.ok) throw new Error('네트워크 오류');
+
+            const data = await response.json();
+            exchangeRates = data.rates;
+            lastUpdated = new Date();
+
+            setStatus(`마지막 업데이트: ${lastUpdated.toLocaleTimeString('ko-KR')}`, '');
+            calculate();
+        } catch (error) {
+            console.error(error);
+            setStatus('환율 정보를 불러오지 못했습니다. 다시 시도해주세요.', 'error');
+        } finally {
+            refreshBtn.disabled = false;
+        }
+    }
+
+    function setStatus(msg, type) {
+        statusEl.textContent = msg;
+        statusEl.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function calculate() {
+        const amount = parseFloat(amountFromEl.value) || 0;
+        const from = currencyFromEl.value;
+        const to = currencyToEl.value;
+
+        if (!exchangeRates[from] || !exchangeRates[to]) return;
+
+        const rateFromToBase = 1 / exchangeRates[from];
+        const rateBaseToTo = exchangeRates[to];
+        const finalRate = rateFromToBase * rateBaseToTo;
+
+        const result = amount * finalRate;
+
+        amountToEl.value = formatPlain(result, to);
+        resultValueEl.textContent = `${formatDisplay(result, to)} ${to}`;
+        resultRateEl.textContent = `1 ${from} = ${formatDisplay(finalRate, to)} ${to}`;
+
+        // PDF 저장을 위해 최근 계산 결과 저장
+        lastCalculation = {
+            amount,
+            from,
+            to,
+            result,
+            finalRate,
+            timestamp: new Date()
+        };
+    }
+
+    // 소수점 자리수를 최대 MAX_DECIMALS로 제한 (불필요한 0은 제거)
+    function roundToMaxDecimals(num) {
+        const factor = Math.pow(10, MAX_DECIMALS);
+        return Math.round(num * factor) / factor;
+    }
+
+    // input 박스에 넣을 값 (콤마 없이)
+    function formatPlain(num, currencyCode) {
+        if (num === 0) return "0";
+        const isNoDecimal = noDecimalCurrencies.includes(currencyCode);
+        if (isNoDecimal) {
+            return Math.round(num).toString();
+        }
+        return roundToMaxDecimals(num).toString();
+    }
+
+    // 결과 박스에 표시할 값 (콤마 포함, 보기 좋게, 최대 소수점 3자리)
+    function formatDisplay(num, currencyCode) {
+        if (num === 0) return "0";
+        const isNoDecimal = noDecimalCurrencies.includes(currencyCode);
+
+        if (isNoDecimal) {
+            return Math.round(num).toLocaleString('ko-KR');
+        }
+
+        return num.toLocaleString('ko-KR', {
+            maximumFractionDigits: MAX_DECIMALS,
+            minimumFractionDigits: 0
+        });
+    }
+
+    async function onCurrencyChange() {
+        baseCurrency = currencyFromEl.value;
+        await fetchExchangeRates();
+    }
+
+    function swapCurrencies() {
+        const temp = currencyFromEl.value;
+        currencyFromEl.value = currencyToEl.value;
+        currencyToEl.value = temp;
+        onCurrencyChange();
+    }
+
+    function generatePDF() {
+        if (!lastCalculation) {
+            alert('저장할 계산 결과가 없습니다. 먼저 환율을 불러와주세요.');
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        const { amount, from, to, result, finalRate, timestamp } = lastCalculation;
+
+        const fromInfo = currencies[from];
+        const toInfo = currencies[to];
+
+        const dateStr = timestamp.toLocaleString('ko-KR');
+
+        // 제목
+        doc.setFontSize(20);
+        doc.text('Currency Exchange Report', 105, 25, { align: 'center' });
+
+        // 구분선
+        doc.setDrawColor(102, 126, 234);
+        doc.setLineWidth(0.5);
+        doc.line(20, 32, 190, 32);
+
+        // 계산 정보 박스
+        doc.setFontSize(12);
+        doc.setTextColor(80, 80, 80);
+
+        let y = 50;
+        const lineHeight = 12;
+
+        doc.setFont(undefined, 'bold');
+        doc.text('From Currency:', 20, y);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${from} - ${fromInfo.name}`, 90, y);
+        y += lineHeight;
+
+        doc.setFont(undefined, 'bold');
+        doc.text('To Currency:', 20, y);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${to} - ${toInfo.name}`, 90, y);
+        y += lineHeight;
+
+        doc.setFont(undefined, 'bold');
+        doc.text('Amount:', 20, y);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${roundToMaxDecimals(amount).toLocaleString('en-US')} ${from}`, 90, y);
+        y += lineHeight;
+
+        doc.setFont(undefined, 'bold');
+        doc.text('Exchange Rate:', 20, y);
+        doc.setFont(undefined, 'normal');
+        doc.text(`1 ${from} = ${roundToMaxDecimals(finalRate).toLocaleString('en-US')} ${to}`, 90, y);
+        y += lineHeight;
+
+        y += 5;
+        doc.setDrawColor(220, 220, 220);
+        doc.line(20, y, 190, y);
+        y += 15;
+
+        // 결과 강조 박스
+        doc.setFillColor(102, 126, 234);
+        doc.roundedRect(20, y - 8, 170, 25, 3, 3, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.text(
+            `${roundToMaxDecimals(result).toLocaleString('en-US')} ${to}`,
+            105, y + 8, { align: 'center' }
+        );
+
+        y += 35;
+
+        // 하단 정보
+        doc.setTextColor(150, 150, 150);
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text(`Generated: ${dateStr}`, 20, y);
+        doc.text('Rates provided by exchangerate-api.com', 20, y + 7);
+
+        // 파일명 생성 및 저장
+        const fileName = `exchange_${from}_to_${to}_${Date.now()}.pdf`;
+        doc.save(fileName);
+    }
+
+    amountFromEl.addEventListener('input', calculate);
+    currencyFromEl.addEventListener('change', onCurrencyChange);
+    currencyToEl.addEventListener('change', calculate);
+    swapBtn.addEventListener('click', swapCurrencies);
+    refreshBtn.addEventListener('click', fetchExchangeRates);
+    pdfBtn.addEventListener('click', generatePDF);
+
+    // 초기화
+    populateSelects();
+    fetchExchangeRates();
+
+    // 5분마다 자동 업데이트
+    setInterval(fetchExchangeRates, 5 * 60 * 1000);
+</script>
+
+</body>
+</html>
